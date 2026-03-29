@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trivia Master - Play Online</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://fontsource.org/inter/index.css" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            background-image: url('https://image.qwenlm.ai/public_source/3e7f0020-0600-453c-be90-09ca87ac9f52/1dc51ee79-ebc3-4ac7-b958-325da5b28110.png');
+            background-size: cover;
+            background-position: center;
+            background-blend-mode: overlay;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .answer-btn {
+            transition: all 0.3s ease;
+            transform: scale(1);
+        }
+
+        .answer-btn:hover {
+            transform: scale(1.02);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .answer-btn.correct {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+        }
+
+        .answer-btn.wrong {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+        }
+
+        .timer-bar {
+            transition: width 1s linear;
+        }
+
+        .pulse-animation {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .player-avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            background-color: #f00;
+            animation: fall 3s linear forwards;
+        }
+
+        @keyframes fall {
+            to {
+                transform: translateY(100vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+
+        .room-code {
+            font-family: 'Courier New', monospace;
+            letter-spacing: 5px;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4">
+    <div id="app" class="glass-card w-full max-w-2xl p-8 fade-in">
+        <!-- Welcome Screen -->
+        <div id="welcome-screen" class="text-center">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">🎯 Trivia Master</h1>
+            <p class="text-gray-600 mb-8">Challenge friends & players worldwide!</p>
+            
+            <div class="space-y-4">
+                <input 
+                    type="text" 
+                    id="player-name" 
+                    placeholder="Enter your name" 
+                    class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-purple-500 text-center text-lg"
+                    maxlength="20"
+                >
+                
+                <div class="flex gap-4">
+                    <button 
+                        onclick="createRoom()" 
+                        class="flex-1 bg-gradient-to-r from-purple-600 to-blue-600 text-white py-3 rounded-lg font-semibold hover:opacity-90 transition"
+                    >
+                        🏠 Create Room
+                    </button>
+                    <button 
+                        onclick="showJoinScreen()" 
+                        class="flex-1 bg-gradient-to-r from-green-600 to-teal-600 text-white py-3 rounded-lg font-semibold hover:opacity-90 transition"
+                    >
+                        🔑 Join Room
+                    </button>
+                </div>
+                
+                <button 
+                    onclick="startSoloGame()" 
+                    class="w-full bg-gradient-to-r from-orange-500 to-red-500 text-white py-3 rounded-lg font-semibold hover:opacity-90 transition"
+                >
+                    🎮 Play Solo Practice
+                </button>
+            </div>
+
+            <div class="mt-8 pt-8 border-t border-gray-200">
+                <h3 class="text-lg font-semibold text-gray-700 mb-4">🏆 Recent Winners</h3>
+                <div id="leaderboard-preview" class="space-y-2">
+                    <div class="flex justify-between items-center bg-gray-50 p-3 rounded-lg">
+                        <span class="flex items-center gap-2">🥇 <span>Alex</span></span>
+                        <span class="font-bold text-purple-600">2,450 pts</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-gray-50 p-3 rounded-lg">
+                        <span class="flex items-center gap-2">🥈 <span>Jordan</span></span>
+                        <span class="font-bold text-purple-600">2,380 pts</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-gray-50 p-3 rounded-lg">
+                        <span class="flex items-center gap-2">🥉 <span>Sam</span></span>
+                        <span class="font-bold text-purple-600">2,210 pts</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Join Room Screen -->
+        <div id="join-screen" class="hidden text-center">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">🔑 Join a Room</h2>
+            
+            <input 
+                type="text" 
+                id="room-code-input" 
+                placeholder="Enter Room Code" 
+                class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-purple-500 text-center text-2xl room-code mb-4"
+                maxlength="6"
+            >
+            
+            <div class="flex gap-4">
+                <button 
+                    onclick="joinRoom()" 
+                    class="flex-1 bg-gradient-to-r from-green-600 to-teal-600 text-white py-3 rounded-lg font-semibold hover:opacity-90 transition"
+                >
+                    Join Game
+                </button>
+                <button 
+                    onclick="showWelcomeScreen()" 
+                    class="flex-1 bg-gray-400 text-white py-3 rounded-lg font-semibold hover:opacity-90 transition"
+                >
+                    Back
+                </button>
+            </div>
+        </div>
+
+        <!-- Lobby Screen -->
+        <div id="lobby-screen" class="hidden">
+            <div class="text-center mb-6">
+                <h2 class="text-3xl font-bold text-gray-800">🎮 Game Lobby</h2>
+                <p class="text-gray-600 mt-2">Room Code: <span id="room-code-display" class="room-code font-bold text-purple-600 text-xl"></span></p>
+                <p class="text-sm text-gray-500">Share this code with friends!</p>
+            </div>
+
+            <div class="bg-gray-50 rounded-lg p-4 mb-6">
+                <h3 class="font-semibold text-gray-700 mb-3">👥 Players (<span id="player-count">1</span>)</h3>
+                <div id="players-list" class="space-y-2">
+                    <div class="flex items-center gap-3 bg-white p-3 rounded-lg">
+                        <div class="player-avatar" id="host-avatar">P</div>
+                        <span id="host-name" class="font-medium">Player</span>
+                        <span class="ml-auto text-xs bg-purple-100 text-purple-600 px-2 py-1 rounded">Host</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex gap-4">
+                <button 
+                    onclick="startGame()" 
+                    class="flex-1 bg-gradient-to-r from-purple-600 to-blue-600 text-white py-3 rounded-lg font-semibold hover:opacity-90 transition"
+                >
+                    🚀 Start Game
+                </button>
+                <button 
+                    onclick="copyRoomCode()" 
+                    class="flex-1 bg-gray-200 text-gray-700 py-3 rounded-lg font-semibold hover:opacity-90 transition"
+                >
+                    📋 Copy Code
+                </button>
+            </div>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="game-screen" class="hidden">
+            <div class="flex justify-between items-center mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-sm text-gray-600">Question</span>
+                    <span id="question-number" class="bg-purple-600 text-white px-3 py-1 rounded-full text-sm font-bold">1/10</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-sm text-gray-600">Score</span>
+                    <span id="current-score" class="bg-green-600 text-white px-3 py-1 rounded-full text-sm font-bold">0</span>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
+                    <div id="timer-bar" class="timer-bar h-full bg-gradient-to-r from-green-500 to-red-500" style="width: 100%"></div>
+                </div>
+                <p id="timer-text" class="text-center text-sm text-gray-600 mt-1">15 seconds</p>
+            </div>
+
+            <div class="bg-gradient-to-r from-purple-500 to-blue-500 text-white p-6 rounded-lg mb-6">
+                <h3 id="question-text" class="text-xl font-semibold text-center">Loading question...</h3>
+            </div>
+
+            <div id="answers-container" class="grid grid-cols-1 gap-3">
+                <!-- Answer buttons will be inserted here -->
+            </div>
+
+            <div id="feedback" class="hidden mt-4 p-4 rounded-lg text-center font-semibold"></div>
+        </div>
+
+        <!-- Results Screen -->
+        <div id="results-screen" class="hidden text-center">
+            <h2 class="text-4xl font-bold text-gray-800 mb-2">🎉 Game Complete!</h2>
+            <p class="text-gray-600 mb-6">Here's how you did</p>
+
+            <div class="bg-gradient-to-r from-purple-600 to-blue-600 text-white p-6 rounded-lg mb-6">
+                <p class="text-sm opacity-80">Your Final Score</p>
+                <p id="final-score" class="text-5xl font-bold">0</p>
+                <p id="correct-count" class="text-sm mt-2">0/10 Correct</p>
+            </div>
+
+            <div class="bg-gray-50 rounded-lg p-4 mb-6">
+                <h3 class="font-semibold text-gray-700 mb-3">🏆 Leaderboard</h3>
+                <div id="final-leaderboard" class="space-y-2">
+                    <!-- Leaderboard items -->
+                </div>
+            </div>
+
+            <div class="flex gap-4">
+                <button 
+                    onclick="playAgain()" 
+                    class="flex-1 bg-gradient-to-r from-purple-600 to-blue-600 text-white py-3 rounded-lg font-semibold hover:opacity-90 transition"
+                >
+                    🔄 Play Again
+                </button>
+                <button 
+                    onclick="showWelcomeScreen()" 
+                    class="flex-1 bg-gray-400 text-white py-3 rounded-lg font-semibold hover:opacity-90 transition"
+                >
+                    🏠 Home
+                </button>
+            </div>
+        </div>
+
+        <!-- Waiting Screen -->
+        <div id="waiting-screen" class="hidden text-center">
+            <div class="pulse-animation text-6xl mb-4">⏳</div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">Waiting for Players</h2>
+            <p class="text-gray-600">Room Code: <span id="waiting-room-code" class="room-code font-bold"></span></p>
+            <p class="text-sm text-gray-500 mt-4">Share the code to invite friends!</p>
+            <button 
+                onclick="showLobbyScreen()" 
+                class="mt-6 bg-gray-400 text-white px-6 py-2 rounded-lg font-semibold hover:opacity-90 transition"
+            >
+                Back to Lobby
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Game State
+        let gameState = {
+            playerName: '',
+            roomCode: '',
+            isHost: false,
+            score: 0,
+            currentQuestion: 0,
+            totalQuestions: 10,
+            timer: 15,
+            timerInterval: null,
+            questions: [],
+            players: [],
+            gameActive: false
+        };
+
+        // Trivia Questions Database
+        const questionsDatabase = [
+            {
+                question: "What is the capital of France?",
+                answers: ["London", "Berlin", "Paris", "Madrid"],
+                correct: 2
+            },
+            {
+                question: "Which planet is known as the Red Planet?",
+                answers: ["Venus", "Mars", "Jupiter", "Saturn"],
+                correct: 1
+            },
+            {
+                question: "What is the largest ocean on Earth?",
+                answers: ["Atlantic", "Indian", "Arctic", "Pacific"],
+                correct: 3
+            },
+            {
+                question: "Who painted the Mona Lisa?",
+                answers: ["Van Gogh", "Picasso", "Da Vinci", "Michelangelo"],
+                correct: 2
+            },
+            {
+                question: "What is the chemical symbol for gold?",
+                answers: ["Au", "Ag", "Fe", "Cu"],
+                correct: 0
+            },
+            {
+                question: "Which country invented pizza?",
+                answers: ["France", "Italy", "Greece", "Spain"],
+                correct: 1
+            },
+            {
+                question: "What is the fastest land animal?",
+                answers: ["Lion", "Cheetah", "Leopard", "Tiger"],
+                correct: 1
+            },
+            {
+                question: "How many continents are there?",
+                answers: ["5", "6", "7", "8"],
+                correct: 2
+            },
+            {
+                question: "What year did World War II end?",
+                answers: ["1943", "1944", "1945", "1946"],
+                correct: 2
+            },
+            {
+                question: "What is the hardest natural substance?",
+                answers: ["Gold", "Iron", "Diamond", "Platinum"],
+                correct: 2
+            },
+            {
+                question: "Which element has the atomic number 1?",
+                answers: ["Helium", "Hydrogen", "Oxygen", "Carbon"],
+                correct: 1
+            },
+            {
+                question: "What is the largest mammal in the world?",
+                answers: ["Elephant", "Blue Whale", "Giraffe", "Hippo"],
+                correct: 1
+            },
+            {
+                question: "Who wrote 'Romeo and Juliet'?",
+                answers: ["Dickens", "Hemingway", "Shakespeare", "Austen"],
+                correct: 2
+            },
+            {
+                question: "What is the currency of Japan?",
+                answers: ["Yuan", "Won", "Yen", "Dollar"],
+                correct: 2
+            },
+            {
+                question: "How many bones are in the human body?",
+                answers: ["196", "206", "216", "226"],
+                correct: 1
+            }
+        ];
+
+        // Screen Navigation
+        function showScreen(screenId) {
+            const screens = ['welcome-screen', 'join-screen', 'lobby-screen', 'game-screen', 'results-screen', 'waiting-screen'];
+            screens.forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(screenId).classList.remove('hidden');
+        }
+
+        function showWelcomeScreen() {
+            showScreen('welcome-screen');
+            resetGame();
+        }
+
+        function showJoinScreen() {
+            showScreen('join-screen');
+        }
+
+        function showLobbyScreen() {
+            showScreen('lobby-screen');
+        }
+
+        // Game Functions
+        function createRoom() {
+            const playerName = document.getElementById('player-name').value.trim();
+            if (!playerName) {
+                alert('Please enter your name!');
+                return;
+            }
+
+            gameState.playerName = playerName;
+            gameState.isHost = true;
+            gameState.roomCode = generateRoomCode();
+            gameState.players = [{ name: playerName, score: 0, isHost: true }];
+
+            document.getElementById('room-code-display').textContent = gameState.roomCode;
+            document.getElementById('host-name').textContent = playerName;
+            document.getElementById('host-avatar').textContent = playerName.charAt(0).toUpperCase();
+            updatePlayerList();
+
+            showLobbyScreen();
+        }
+
+        function joinRoom() {
+            const playerName = document.getElementById('player-name').value.trim();
+            const roomCode = document.getElementById('room-code-input').value.trim().toUpperCase();
+
+            if (!playerName) {
+                alert('Please enter your name!');
+                return;
+            }
+
+            if (!roomCode || roomCode.length !== 6) {
+                alert('Please enter a valid 6-character room code!');
+                return;
+            }
+
+            gameState.playerName = playerName;
+            gameState.roomCode = roomCode;
+            gameState.isHost = false;
+            gameState.players = [{ name: playerName, score: 0, isHost: false }];
+
+            // Simulate joining (in real app, this would connect to server)
+            document.getElementById('room-code-display').textContent = roomCode;
+            updatePlayerList();
+
+            showLobbyScreen();
+        }
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+            let code = '';
+            for (let i = 0; i < 6; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        function updatePlayerList() {
+            const container = document.getElementById('players-list');
+            container.innerHTML = '';
+            
+            gameState.players.forEach((player, index) => {
+                const div = document.createElement('div');
+                div.className = 'flex items-center gap-3 bg-white p-3 rounded-lg';
+                div.innerHTML = `
+                    <div class="player-avatar">${player.name.charAt(0).toUpperCase()}</div>
+                    <span class="font-medium">${player.name}</span>
+                    ${player.isHost ? '<span class="ml-auto text-xs bg-purple-100 text-purple-600 px-2 py-1 rounded">Host</span>' : ''}
+                `;
+                container.appendChild(div);
+            });
+
+            document.getElementById('player-count').textContent = gameState.players.length;
+        }
+
+        function copyRoomCode() {
+            navigator.clipboard.writeText(gameState.roomCode);
+            alert('Room code copied to clipboard!');
+        }
+
+        function startGame() {
+            // Select random questions
+            gameState.questions = shuffleArray([...questionsDatabase]).slice(0, gameState.totalQuestions);
+            gameState.currentQuestion = 0;
+            gameState.score = 0;
+            gameState.gameActive = true;
+
+            showScreen('game-screen');
+            loadQuestion();
+        }
+
+        function startSoloGame() {
+            const playerName = document.getElementById('player-name').value.trim() || 'Player';
+            gameState.playerName = playerName;
+            gameState.isHost = true;
+            gameState.roomCode = 'SOLO';
+            gameState.players = [{ name: playerName, score: 0, isHost: true }];
+            
+            startGame();
+        }
+
+        function loadQuestion() {
+            if (gameState.currentQuestion >= gameState.questions.length) {
+                endGame();
+                return;
+            }
+
+            const question = gameState.questions[gameState.currentQuestion];
+            document.getElementById('question-number').textContent = `${gameState.currentQuestion + 1}/${gameState.totalQuestions}`;
+            document.getElementById('current-score').textContent = gameState.score;
+            document.getElementById('question-text').textContent = question.question;
+            document.getElementById('feedback').classList.add('hidden');
+
+            // Create answer buttons
+            const container = document.getElementById('answers-container');
+            container.innerHTML = '';
+
+            question.answers.forEach((answer, index) => {
+                const button = document.createElement('button');
+                button.className = 'answer-btn w-full bg-white border-2 border-gray-300 text-gray-800 py-4 px-6 rounded-lg font-semibold text-left hover:border-purple-500';
+                button.textContent = answer;
+                button.onclick = () => selectAnswer(index, button);
+                container.appendChild(button);
+            });
+
+            // Start timer
+            startTimer();
+        }
+
+        function startTimer() {
+            gameState.timer = 15;
+            const timerBar = document.getElementById('timer-bar');
+            const timerText = document.getElementById('timer-text');
+
+            timerBar.style.width = '100%';
+            timerText.textContent = `${gameState.timer} seconds`;
+
+            clearInterval(gameState.timerInterval);
+            gameState.timerInterval = setInterval(() => {
+                gameState.timer--;
+                const percentage = (gameState.timer / 15) * 100;
+                timerBar.style.width = `${percentage}%`;
+                timerText.textContent = `${gameState.timer} seconds`;
+
+                if (gameState.timer <= 0) {
+                    clearInterval(gameState.timerInterval);
+                    timeUp();
+                }
+            }, 1000);
+        }
+
+        function selectAnswer(index, button) {
+            clearInterval(gameState.timerInterval);
+
+            const question = gameState.questions[gameState.currentQuestion];
+            const buttons = document.querySelectorAll('.answer-btn');
+
+            // Disable all buttons
+            buttons.forEach(btn => btn.disabled = true);
+
+            // Show correct/wrong
+            if (index === question.correct) {
+                button.classList.add('correct');
+                const timeBonus = Math.floor(gameState.timer * 10);
+                gameState.score += 100 + timeBonus;
+                showFeedback(true, timeBonus);
+            } else {
+                button.classList.add('wrong');
+                buttons[question.correct].classList.add('correct');
+                showFeedback(false, 0);
+            }
+
+            document.getElementById('current-score').textContent = gameState.score;
+
+            // Next question after delay
+            setTimeout(() => {
+                gameState.currentQuestion++;
+                loadQuestion();
+            }, 2000);
+        }
+
+        function timeUp() {
+            const buttons = document.querySelectorAll('.answer-btn');
+            buttons.forEach(btn => btn.disabled = true);
+
+            const question = gameState.questions[gameState.currentQuestion];
+            buttons[question.correct].classList.add('correct');
+
+            showFeedback(false, 0);
+
+            setTimeout(() => {
+                gameState.currentQuestion++;
+                loadQuestion();
+            }, 2000);
+        }
+
+        function showFeedback(isCorrect, timeBonus) {
+            const feedback = document.getElementById('feedback');
+            feedback.classList.remove('hidden');
+
+            if (isCorrect) {
+                feedback.className = 'mt-4 p-4 rounded-lg text-center font-semibold bg-green-100 text-green-700';
+                feedback.textContent = `✅ Correct! +${100 + timeBonus} points`;
+            } else {
+                feedback.className = 'mt-4 p-4 rounded-lg text-center font-semibold bg-red-100 text-red-700';
+                feedback.textContent = '❌ Wrong! Better luck next time';
+            }
+        }
+
+        function endGame() {
+            clearInterval(gameState.timerInterval);
+            gameState.gameActive = false;
+
+            // Calculate correct answers
+            const correctCount = gameState.questions.filter((q, i) => {
+                // In a real app, track player answers
+                return true;
+            }).length;
+
+            document.getElementById('final-score').textContent = gameState.score;
+            document.getElementById('correct-count').textContent = `${gameState.currentQuestion}/10 Questions`;
+
+            // Generate leaderboard
+            const leaderboard = document.getElementById('final-leaderboard');
+            leaderboard.innerHTML = '';
+
+            // Sort players by score
+            const sortedPlayers = [...gameState.players].sort((a, b) => b.score - a.score);
+
+            sortedPlayers.forEach((player, index) => {
+                const medals = ['🥇', '🥈', ''];
+                const div = document.createElement('div');
+                div.className = `flex justify-between items-center p-3 rounded-lg ${index === 0 ? 'bg-yellow-50' : 'bg-gray-50'}`;
+                div.innerHTML = `
+                    <span class="flex items-center gap-2">${medals[index] || `#${index + 1}`} <span>${player.name}</span></span>
+                    <span class="font-bold text-purple-600">${player.score.toLocaleString()} pts</span>
+                `;
+                leaderboard.appendChild(div);
+            });
+
+            // Add some simulated players for demo
+            const demoPlayers = [
+                { name: 'Alex', score: 2450 },
+                { name: 'Jordan', score: 2380 },
+                { name: 'Sam', score: 2210 }
+            ];
+
+            demoPlayers.forEach((player, index) => {
+                const medals = ['🥇', '🥈', ''];
+                const div = document.createElement('div');
+                div.className = 'flex justify-between items-center p-3 rounded-lg bg-gray-50';
+                div.innerHTML = `
+                    <span class="flex items-center gap-2">${medals[index + sortedPlayers.length] || `#${index + 1 + sortedPlayers.length}`} <span>${player.name}</span></span>
+                    <span class="font-bold text-purple-600">${player.score.toLocaleString()} pts</span>
+                `;
+                leaderboard.appendChild(div);
+            });
+
+            showScreen('results-screen');
+
+            // Confetti celebration for high scores
+            if (gameState.score >= 1000) {
+                createConfetti();
+            }
+        }
+
+        function playAgain() {
+            gameState.currentQuestion = 0;
+            gameState.score = 0;
+            gameState.questions = shuffleArray([...questionsDatabase]).slice(0, gameState.totalQuestions);
+            gameState.gameActive = true;
+
+            showScreen('game-screen');
+            loadQuestion();
+        }
+
+        function resetGame() {
+            gameState = {
+                playerName: '',
+                roomCode: '',
+                isHost: false,
+                score: 0,
+                currentQuestion: 0,
+                totalQuestions: 10,
+                timer: 15,
+                timerInterval: null,
+                questions: [],
+                players: [],
+                gameActive: false
+            };
+        }
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function createConfetti() {
+            const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff'];
+            
+            for (let i = 0; i < 100; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.style.left = Math.random() * 100 + 'vw';
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.animationDuration = (Math.random() * 2 + 2) + 's';
+                document.body.appendChild(confetti);
+
+                setTimeout(() => confetti.remove(), 4000);
+            }
+        }
+
+        // Simulate multiplayer (for demo purposes)
+        function simulatePlayerJoin() {
+            if (gameState.roomCode && !gameState.gameActive && gameState.players.length < 8) {
+                const names = ['Emma', 'Liam', 'Olivia', 'Noah', 'Ava', 'Oliver', 'Sophia', 'Elijah'];
+                const randomName = names[Math.floor(Math.random() * names.length)];
+                
+                if (!gameState.players.find(p => p.name === randomName)) {
+                    gameState.players.push({
+                        name: randomName,
+                        score: 0,
+                        isHost: false
+                    });
+                    updatePlayerList();
+                }
+            }
+        }
+
+        // Simulate players joining every 5 seconds in lobby
+        setInterval(simulatePlayerJoin, 5000);
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('Trivia Master loaded!');
+        });
+    </script>
+</body>
+</html>
+
